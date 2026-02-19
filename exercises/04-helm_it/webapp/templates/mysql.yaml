@@ -1,0 +1,101 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: mysql-pod
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: mysql
+    owner: {{ .Values.labels.owner }}
+spec:
+  containers:
+    - name: mysql
+      image: mysql:{{ .Values.mysql.image.tag }}
+      env:
+        - name: MYSQL_ROOT_PASSWORD
+          valueFrom:
+            configMapKeyRef:
+              name: mysql-configmap
+              key: MYSQL_PASSWD
+        - name: MYSQL_ROOT_HOST
+          value: "%"
+
+      livenessProbe:
+        tcpSocket:
+          port: 3306
+        initialDelaySeconds: 30
+        periodSeconds: 10
+        failureThreshold: 3
+        timeoutSeconds: 3
+      readinessProbe:
+        tcpSocket:
+          port: 3306
+        initialDelaySeconds: 10
+        periodSeconds: 5
+        failureThreshold: 3
+        timeoutSeconds: 3
+
+      ports:
+      - containerPort: 3306
+        name: mysql-port
+        protocol: TCP
+
+      securityContext:
+        allowPrivilegeEscalation: false
+
+      volumeMounts:
+        - name: mysql-storage
+          mountPath: /var/lib/mysql
+        - name: tmp-volume
+          mountPath: /tmp
+
+  volumes:
+  - name: mysql-storage
+    persistentVolumeClaim:
+      claimName: mysql-pvc
+  - name: tmp-volume
+    emptyDir: {}
+
+  restartPolicy: Always
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-pvc
+  namespace: {{ .Release.Namespace }}
+  labels:
+    owner: {{ .Values.labels.owner }}
+spec:
+  accessModes:
+  - ReadWriteOnce
+  storageClassName: managed-csi
+  resources:
+    requests:
+      storage: 100Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql-svc
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: mysql
+    owner: {{ .Values.labels.owner }}
+spec:
+  clusterIP: None
+  selector:
+    app: mysql
+  ports:
+  - port: 3306
+    targetPort: 3306
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mysql-configmap
+  namespace: {{ .Release.Namespace }}
+  labels:
+    owner: {{ .Values.labels.owner }}
+data:
+  MYSQL_USER: root
+  MYSQL_PASSWD: hackathon
+  MYSQL_HOST: mysql-svc

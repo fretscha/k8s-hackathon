@@ -7,8 +7,10 @@ labels:
 
 webapp:
   replicaCount: 3
+  color: pink
   image:
-    repository: # TODO
+    repository: acrhackathon0012026.azurecr.io/webapp
+    tag: "2.0.0"
 
 mysql:
   image:
@@ -16,5 +18,5 @@ mysql:
 
 ingress:
   className: nginx
-  host: # TODO
-  path: # TODO
+  host: 20.250.179.54.nip.io
+  path: myapp

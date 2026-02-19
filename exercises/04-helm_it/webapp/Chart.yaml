@@ -4,6 +4,6 @@ description: A Helm chart for K8S Hackathon
 
 type: application
 
-version: # TODO
+version: 0.1.0
 
-appVersion: # TODO
+appVersion: "2.0.0"

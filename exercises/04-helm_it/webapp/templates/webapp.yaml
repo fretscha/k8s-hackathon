@@ -1,0 +1,136 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: webapp
+  namespace: {{ .Release.Namespace }}
+  labels:
+    owner: {{ .Values.labels.owner }}
+spec:
+  replicas: {{ .Values.webapp.replicaCount }}
+  selector:
+    matchLabels:
+      app: webapp
+
+  serviceName: webapp-svc
+
+  template:
+    metadata:
+      labels:
+        app: webapp
+    spec:
+      containers:
+      - name: webapp-app
+        image: {{ .Values.webapp.image.repository }}:{{ .Values.webapp.image.tag }}
+        args:
+          - --port=8080
+          - --use_mysql
+        env:
+        - name: APP_COLOR
+          valueFrom:
+            configMapKeyRef:
+              name: webapp-color-configmap
+              key: color
+        - name: MYSQL_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: mysql-configmap
+              key: MYSQL_HOST
+        - name: MYSQL_USER
+          valueFrom:
+            configMapKeyRef:
+              name: mysql-configmap
+              key: MYSQL_USER
+        - name: MYSQL_PASSWD
+          valueFrom:
+            configMapKeyRef:
+              name: mysql-configmap
+              key: MYSQL_PASSWD
+
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          failureThreshold: 3
+          initialDelaySeconds: 60
+          periodSeconds: 120
+          successThreshold: 1
+          timeoutSeconds: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          failureThreshold: 3
+          initialDelaySeconds: 30
+          periodSeconds: 60
+          successThreshold: 1
+          timeoutSeconds: 3
+
+        ports:
+        - containerPort: 8080
+          name: webapp-port
+          protocol: TCP
+
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+
+        volumeMounts:
+        - mountPath: /tmp
+          name: tmp
+        - mountPath: /data
+          name: data
+
+      restartPolicy: Always
+
+      securityContext:
+        fsGroup: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+      volumes:
+        - name: tmp
+          emptyDir: {}
+
+  updateStrategy:
+    type: RollingUpdate
+
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      storageClassName: azurefile-csi
+      accessModes:
+        - ReadWriteMany
+      resources:
+        requests:
+          storage: 20Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: webapp-svc
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: webapp
+    owner: {{ .Values.labels.owner }}
+spec:
+  ports:
+  - port: 30100
+    targetPort: 8080
+  selector:
+    app: webapp
+  sessionAffinity: None
+  type: ClusterIP
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: webapp-color-configmap
+  namespace: {{ .Release.Namespace }}
+data:
+  color: {{ .Values.webapp.color }}
